@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { Suspense, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { detectAndEmbedFaces } from "@/lib/ai/face-engine";
 import JSZip from "jszip";
@@ -36,7 +36,7 @@ interface PhotoItem {
   similarity?: number;
 }
 
-export default function GuestEventPage() {
+function GuestEventContent() {
   const params = useParams<{ slug: string }>();
   const slug = params.slug;
 
@@ -407,5 +407,19 @@ export default function GuestEventPage() {
         )}
       </div>
     </div>
+  );
+}
+
+export default function GuestEventPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#050816] text-slate-300 flex items-center justify-center">
+          Loading event...
+        </div>
+      }
+    >
+      <GuestEventContent />
+    </Suspense>
   );
 }
