@@ -1,24 +1,31 @@
 import crypto from "crypto";
 
-const getSecret = () =>
-  process.env.GUEST_TOKEN_SECRET ||
-  process.env.AUTH_SECRET ||
-  "dev-fallback-secret-change-in-prod";
+const getSecret = () => {
+  const s = process.env.GUEST_TOKEN_SECRET || process.env.AUTH_SECRET;
+  if (!s && process.env.NODE_ENV === "production") {
+    throw new Error("GUEST_TOKEN_SECRET or AUTH_SECRET must be set");
+  }
+  return s || "dev-fallback-secret-change-in-prod";
+};
 
 export interface PhotoTokenPayload {
   photoId: string;
   eventId: string;
+  /** Guest access request id; re-checked on every photo load */
+  gid?: string;
   exp: number;
 }
 
 export function signPhotoToken(
   photoId: string,
   eventId: string,
+  guestRequestId?: string,
   ttlSeconds = 3600
 ): string {
   const payload: PhotoTokenPayload = {
     photoId,
     eventId,
+    gid: guestRequestId,
     exp: Math.floor(Date.now() / 1000) + ttlSeconds,
   };
   const encoded = Buffer.from(JSON.stringify(payload)).toString("base64url");
@@ -39,7 +46,9 @@ export function verifyPhotoToken(token: string): PhotoTokenPayload | null {
     .update(encoded)
     .digest("base64url");
 
-  if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expectedSig))) {
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expectedSig);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
     return null;
   }
 

@@ -39,8 +39,10 @@ export async function GET(
   const [ev] = await db.select().from(events).where(eq(events.slug, slug));
   if (!ev) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
+  let guestId: string | undefined;
   if (ev.requireApproval) {
     const guest = await verifyGuest(ev.id, guestToken);
+    guestId = guest?.id;
     if (!guest) {
       return NextResponse.json(
         { error: "Access not approved yet." },
@@ -71,7 +73,7 @@ export async function GET(
   return NextResponse.json({
     photos: allPhotos.map((p) => ({
       ...p,
-      token: signPhotoToken(p.id, ev.id),
+      token: signPhotoToken(p.id, ev.id, guestId),
     })),
     page,
     hasMore: allPhotos.length === limit,
@@ -91,8 +93,10 @@ export async function POST(
     embedding: number[];
   };
 
+  let guestId: string | undefined;
   if (ev.requireApproval) {
     const guest = await verifyGuest(ev.id, body.guestToken ?? null);
+    guestId = guest?.id;
     if (!guest) {
       return NextResponse.json(
         { error: "Access not approved yet." },
@@ -147,7 +151,7 @@ export async function POST(
     id: m.photoId,
     fileName: m.fileName,
     similarity: m.similarity,
-    token: signPhotoToken(m.photoId, ev.id),
+    token: signPhotoToken(m.photoId, ev.id, guestId),
   }));
 
   await db.insert(guestSearchSessions).values({

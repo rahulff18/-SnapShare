@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { photos, eventFolders } from "@/db/schema";
+import { photos, eventFolders, events, guestAccessRequests } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
 import { verifyPhotoToken } from "@/lib/security/guest-token";
 import {
@@ -19,6 +19,33 @@ export async function GET(
       { error: "Invalid or expired photo token" },
       { status: 403 }
     );
+  }
+
+  // Re-check approval so forwarded links stop working for unapproved/revoked guests
+  const [ev] = await db
+    .select({ requireApproval: events.requireApproval, isArchived: events.isArchived })
+    .from(events)
+    .where(eq(events.id, payload.eventId));
+  if (!ev || ev.isArchived) {
+    return NextResponse.json({ error: "Event not found" }, { status: 404 });
+  }
+  if (ev.requireApproval) {
+    if (!payload.gid) {
+      return NextResponse.json({ error: "Access not approved" }, { status: 403 });
+    }
+    const [guest] = await db
+      .select({ id: guestAccessRequests.id })
+      .from(guestAccessRequests)
+      .where(
+        and(
+          eq(guestAccessRequests.id, payload.gid),
+          eq(guestAccessRequests.eventId, payload.eventId),
+          eq(guestAccessRequests.status, "approved")
+        )
+      );
+    if (!guest) {
+      return NextResponse.json({ error: "Access not approved" }, { status: 403 });
+    }
   }
 
   const [photo] = await db
