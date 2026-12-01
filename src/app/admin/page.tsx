@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { detectAndEmbedFaces } from "@/lib/ai/face-engine";
 import QRCode from "qrcode";
 import {
@@ -43,6 +44,7 @@ interface GuestRequest {
 }
 
 export default function AdminDashboardPage() {
+  const router = useRouter();
   const [events, setEvents] = useState<EventItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
@@ -68,21 +70,22 @@ export default function AdminDashboardPage() {
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [qrEvent, setQrEvent] = useState<EventItem | null>(null);
 
-  const loadEvents = async () => {
-    setLoading(true);
+  const loadEvents = useCallback(async () => {
     const res = await fetch("/api/admin/events");
     if (res.status === 401) {
-      window.location.href = "/admin/login";
+      router.push("/admin/login");
       return;
     }
     const data = await res.json();
     setEvents(data.events || []);
     setLoading(false);
-  };
+  }, [router]);
 
   useEffect(() => {
-    loadEvents();
-  }, []);
+    void (async () => {
+      await loadEvents();
+    })();
+  }, [loadEvents]);
 
   const handleCreateEvent = async (e: React.FormEvent) => {
     e.preventDefault();

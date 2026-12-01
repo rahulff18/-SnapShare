@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useEffect, useRef, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { detectAndEmbedFaces } from "@/lib/ai/face-engine";
 import JSZip from "jszip";
@@ -60,7 +60,7 @@ function GuestEventContent() {
 
   const storageKey = `snapshare_guest_${slug}`;
 
-  const fetchStatus = async (token?: string | null) => {
+  const fetchStatus = useCallback(async (token?: string | null) => {
     const t = token ?? localStorage.getItem(storageKey);
     if (t) setGuestToken(t);
     const res = await fetch(
@@ -74,11 +74,13 @@ function GuestEventContent() {
     setEvent(data.event);
     setGuestAccess(data.guestAccess);
     setLoading(false);
-  };
+  }, [slug, storageKey]);
 
   useEffect(() => {
-    fetchStatus();
-  }, [slug]);
+    void (async () => {
+      await fetchStatus();
+    })();
+  }, [fetchStatus]);
 
   const handleRequestAccess = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -136,7 +138,7 @@ function GuestEventContent() {
     }
   };
 
-  const loadAllPhotos = async () => {
+  const loadAllPhotos = useCallback(async () => {
     const res = await fetch(
       `/api/guest/event/${slug}/search?guestToken=${encodeURIComponent(
         guestToken || ""
@@ -146,13 +148,15 @@ function GuestEventContent() {
       const data = await res.json();
       setAllPhotos(data.photos || []);
     }
-  };
+  }, [slug, guestToken]);
 
   useEffect(() => {
     if (tab === "all" && allPhotos.length === 0) {
-      loadAllPhotos();
+      void (async () => {
+        await loadAllPhotos();
+      })();
     }
-  }, [tab]);
+  }, [tab, allPhotos.length, loadAllPhotos]);
 
   const downloadZip = async (items: PhotoItem[]) => {
     if (items.length === 0) return;
